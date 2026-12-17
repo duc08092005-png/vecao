@@ -1,0 +1,346 @@
+
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CACCONVO 幸運刮刮卡</title>
+<style>
+* { box-sizing: border-box; }
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  font-family: Arial, "Noto Sans TC", sans-serif;
+  background: #faf6ed;
+  color: #60452f;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  padding: 24px 16px;
+}
+
+.container {
+  width: 100%;
+  max-width: 420px;
+  text-align: center;
+}
+
+.logo {
+  font-size: 13px;
+  letter-spacing: 4px;
+  color: #9a7956;
+  font-weight: bold;
+}
+
+h1 {
+  font-size: 29px;
+  margin: 12px 0 6px;
+}
+
+.subtitle {
+  color: #9b8977;
+  font-size: 14px;
+  margin-bottom: 25px;
+}
+
+.ticket {
+  background: linear-gradient(145deg, #f3dfb3, #fff3d7);
+  border: 2px solid #d7b77e;
+  border-radius: 22px;
+  padding: 20px;
+  box-shadow: 0 12px 30px #8b70401c;
+}
+
+.ticket-title {
+  font-size: 23px;
+  font-weight: 900;
+  letter-spacing: 2px;
+  color: #79532e;
+}
+
+.ticket-subtitle {
+  font-size: 12px;
+  letter-spacing: 3px;
+  margin-top: 5px;
+  color: #a17b4e;
+}
+
+.scratch-area {
+  position: relative;
+  width: 100%;
+  height: 210px;
+  margin: 20px auto;
+  border-radius: 14px;
+  overflow: hidden;
+  background: #fffaf0;
+  border: 2px dashed #d6bd91;
+  touch-action: none;
+}
+
+.prize {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+  gap: 9px;
+  padding: 12px;
+}
+
+.prize-icon { font-size: 42px; }
+
+.prize-label {
+  font-size: 13px;
+  color: #9c8265;
+}
+
+.prize-name {
+  font-size: 24px;
+  font-weight: bold;
+  color: #8c5c27;
+}
+
+.prize-note {
+  font-size: 12px;
+  color: #a18b72;
+}
+
+#scratchCanvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: grab;
+}
+
+#scratchCanvas:active { cursor: grabbing; }
+
+.instruction {
+  font-size: 14px;
+  color: #856c51;
+  margin: 12px 0;
+}
+
+.brand {
+  font-size: 12px;
+  letter-spacing: 3px;
+  color: #a18461;
+  margin-top: 15px;
+}
+
+#resultMessage {
+  min-height: 25px;
+  font-weight: bold;
+  color: #8c5c27;
+  margin: 12px 0;
+}
+
+button {
+  border: none;
+  background: #79532e;
+  color: white;
+  padding: 13px 24px;
+  border-radius: 30px;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+button:hover { background: #5d3e23; }
+
+.small-note {
+  color: #aa9a87;
+  font-size: 11px;
+  line-height: 1.7;
+  margin-top: 18px;
+}
+</style>
+</head>
+
+<body>
+<div class="container">
+
+  <div class="logo">CACCONVO</div>
+  <h1>幸運刮刮卡</h1>
+  <div class="subtitle">刮開驚喜，看看今天的好運！</div>
+
+  <div class="ticket">
+    <div class="ticket-title">LUCKY TICKET</div>
+    <div class="ticket-subtitle">YOUR SPECIAL SURPRISE</div>
+
+    <div class="scratch-area" id="scratchArea">
+      <div class="prize">
+        <div class="prize-icon" id="prizeIcon">🎁</div>
+        <div class="prize-label">恭喜你獲得</div>
+        <div class="prize-name" id="prizeName">神秘禮物</div>
+        <div class="prize-note" id="prizeNote">CACCONVO 專屬好禮</div>
+      </div>
+      <canvas id="scratchCanvas"></canvas>
+    </div>
+
+    <div class="instruction" id="instruction">
+      👆 用手指或滑鼠刮開上方區域
+    </div>
+
+    <div id="resultMessage"></div>
+
+    <button onclick="location.reload()">再看一次示範</button>
+
+    <div class="brand">CACCONVO 早午餐</div>
+  </div>
+
+  <div class="small-note">
+    每一張刮刮卡都藏著一份小驚喜。<br>
+    謝謝你來 CACCONVO！
+  </div>
+
+</div>
+
+<script>
+// 示範獎項與中獎機率。
+// 正式營運時，應由伺服器決定獎項。
+const prizes = [
+  { name: "免費咖啡一杯", icon: "☕", note: "下次來店即可兌換", weight: 5 },
+  { name: "折抵 NT$30", icon: "🎟️", note: "下次消費即可使用", weight: 20 },
+  { name: "免費小點心", icon: "🥐", note: "CACCONVO 專屬小禮物", weight: 10 },
+  { name: "再接再厲", icon: "🍀", note: "下次再來試試好運！", weight: 65 }
+];
+
+function choosePrize() {
+  const total = prizes.reduce((sum, prize) => sum + prize.weight, 0);
+  let random = Math.random() * total;
+
+  for (const prize of prizes) {
+    random -= prize.weight;
+    if (random < 0) return prize;
+  }
+  return prizes[prizes.length - 1];
+}
+
+const selectedPrize = choosePrize();
+
+document.getElementById("prizeIcon").textContent = selectedPrize.icon;
+document.getElementById("prizeName").textContent = selectedPrize.name;
+document.getElementById("prizeNote").textContent = selectedPrize.note;
+
+const canvas = document.getElementById("scratchCanvas");
+const ctx = canvas.getContext("2d");
+const area = document.getElementById("scratchArea");
+
+let isScratching = false;
+let isRevealed = false;
+let lastCheck = 0;
+
+function drawCover() {
+  const rect = area.getBoundingClientRect();
+  const ratio = window.devicePixelRatio || 1;
+
+  canvas.width = rect.width * ratio;
+  canvas.height = rect.height * ratio;
+
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+
+  const gradient = ctx.createLinearGradient(0, 0, rect.width, rect.height);
+  gradient.addColorStop(0, "#d9d9d9");
+  gradient.addColorStop(0.5, "#f6f3ed");
+  gradient.addColorStop(1, "#c5c2bb");
+
+  ctx.globalCompositeOperation = "source-over";
+  ctx.fillStyle = gradient;
+  ctx.fillRect(0, 0, rect.width, rect.height);
+
+  ctx.fillStyle = "#766b5b";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "bold 23px Arial";
+  ctx.fillText("SCRATCH HERE", rect.width / 2, rect.height / 2 - 10);
+
+  ctx.font = "14px Arial";
+  ctx.fillText("刮開看看你的幸運！", rect.width / 2, rect.height / 2 + 23);
+}
+
+function scratch(x, y) {
+  if (isRevealed) return;
+
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.beginPath();
+  ctx.arc(x, y, 23, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 每隔一段時間檢查刮開比例
+  if (Date.now() - lastCheck > 250) {
+    lastCheck = Date.now();
+    checkScratchProgress();
+  }
+}
+
+function checkScratchProgress() {
+  if (isRevealed) return;
+
+  const pixels = ctx.getImageData(
+    0, 0, canvas.width, canvas.height
+  ).data;
+
+  let transparent = 0;
+  let total = 0;
+
+  // 抽樣檢查，減少運算量
+  for (let i = 3; i < pixels.length; i += 4 * 16) {
+    total++;
+    if (pixels[i] < 50) transparent++;
+  }
+
+  const percent = transparent / total;
+
+  if (percent > 0.45) {
+    revealPrize();
+  }
+}
+
+function revealPrize() {
+  if (isRevealed) return;
+
+  isRevealed = true;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+  document.getElementById("instruction").textContent =
+    "🎉 你已經刮開幸運刮刮卡！";
+
+  document.getElementById("resultMessage").textContent =
+    selectedPrize.name === "再接再厲"
+      ? "下次好運一定會來！謝謝你支持 CACCONVO！"
+      : "恭喜中獎！請向店員出示此畫面。";
+}
+
+canvas.addEventListener("pointerdown", (event) => {
+  if (isRevealed) return;
+  isScratching = true;
+  canvas.setPointerCapture(event.pointerId);
+
+  const rect = canvas.getBoundingClientRect();
+  scratch(event.clientX - rect.left, event.clientY - rect.top);
+});
+
+canvas.addEventListener("pointermove", (event) => {
+  if (!isScratching || isRevealed) return;
+
+  const rect = canvas.getBoundingClientRect();
+  scratch(event.clientX - rect.left, event.clientY - rect.top);
+});
+
+function stopScratch() {
+  isScratching = false;
+}
+
+canvas.addEventListener("pointerup", stopScratch);
+canvas.addEventListener("pointercancel", stopScratch);
+canvas.addEventListener("lostpointercapture", stopScratch);
+
+drawCover();
+window.addEventListener("resize", () => {
+  if (!isRevealed) drawCover();
+});
+</script>
+</body>
+</html>
